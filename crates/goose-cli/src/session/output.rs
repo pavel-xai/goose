@@ -575,6 +575,37 @@ fn is_shell_tool_name(name: &str) -> bool {
     matches!(name, "shell")
 }
 
+/// Render tool confirmation details from ACP rawInput arguments.
+/// Provides rich formatting for common tool types (shell, edit, read)
+/// and falls back to flat key-value display for unknown tools.
+pub fn render_tool_confirmation(tool_name: &str, arguments: &JsonObject) {
+    if !tool_name.is_empty() {
+        println!("\n  {} {}", style("▸").dim(), style(tool_name).dim());
+    }
+
+    if let Some(command) = arguments.get("command").and_then(|v| v.as_str()) {
+        // Shell command
+        println!("    {}", style(format!("$ {command}")).cyan().dim());
+    } else if arguments.contains_key("old_string") || arguments.contains_key("new_string") {
+        // File edit
+        if let Some(path) = arguments.get("file_path").and_then(|v| v.as_str()) {
+            println!("    {}", style(path).magenta().dim());
+        }
+        if let Some(old) = arguments.get("old_string").and_then(|v| v.as_str()) {
+            for line in old.lines() {
+                println!("    {}", style(format!("- {line}")).red().dim());
+            }
+        }
+        if let Some(new) = arguments.get("new_string").and_then(|v| v.as_str()) {
+            for line in new.lines() {
+                println!("    {}", style(format!("+ {line}")).green().dim());
+            }
+        }
+    } else if !arguments.is_empty() {
+        print_params(&Some(arguments.clone()), 1, false);
+    }
+}
+
 fn is_file_tool_name(name: &str) -> bool {
     matches!(name, "write" | "edit")
 }

@@ -45,6 +45,7 @@ use strum::VariantNames;
 use goose::config::paths::Paths;
 use goose::conversation::message::{ActionRequiredData, Message, MessageContent};
 use rmcp::model::JsonObject;
+
 use rustyline::EditMode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -1533,17 +1534,7 @@ fn prompt_tool_confirmation(
 ) -> Result<Permission> {
     output::hide_thinking();
 
-    // Show tool name and key arguments so the user knows what they're approving
-    if !tool_name.is_empty() {
-        println!(
-            "\n  {} {}",
-            console::style("▸").dim(),
-            console::style(tool_name).dim()
-        );
-        if !arguments.is_empty() {
-            output::print_params(&Some(arguments.clone()), 1, false);
-        }
-    }
+    output::render_tool_confirmation(tool_name, arguments);
 
     let prompt = if let Some(security_message) = security_prompt {
         println!("\n{}", security_message);
