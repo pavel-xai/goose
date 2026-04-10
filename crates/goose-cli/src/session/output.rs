@@ -1180,7 +1180,7 @@ fn print_value(value: &Value, debug: bool, reserve_width: usize) {
     println!("{}", formatted);
 }
 
-fn print_params(value: &Option<JsonObject>, depth: usize, debug: bool) {
+pub fn print_params(value: &Option<JsonObject>, depth: usize, debug: bool) {
     let indent = INDENT.repeat(depth);
 
     if let Some(json_object) = value {

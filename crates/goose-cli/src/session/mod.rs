@@ -44,6 +44,7 @@ use strum::VariantNames;
 
 use goose::config::paths::Paths;
 use goose::conversation::message::{ActionRequiredData, Message, MessageContent};
+use rmcp::model::JsonObject;
 use rustyline::EditMode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -1008,8 +1009,8 @@ impl CliSession {
                 result = stream.next() => {
                     match result {
                         Some(Ok(AgentEvent::Message(message))) => {
-                            if let Some((id, security_prompt)) = find_tool_confirmation(&message) {
-                                let permission = prompt_tool_confirmation(&security_prompt)?;
+                            if let Some((id, security_prompt, tool_name, arguments)) = find_tool_confirmation(&message) {
+                                let permission = prompt_tool_confirmation(&security_prompt, &tool_name, &arguments)?;
 
                                 if permission == Permission::Cancel {
                                     output::render_text("Tool call cancelled. Returning to chat...", Some(Color::Yellow), true);
@@ -1525,8 +1526,24 @@ fn emit_stream_event(event: &StreamEvent) {
 }
 
 /// Prompt user for tool call confirmation, returns the Permission selected
-fn prompt_tool_confirmation(security_prompt: &Option<String>) -> Result<Permission> {
+fn prompt_tool_confirmation(
+    security_prompt: &Option<String>,
+    tool_name: &str,
+    arguments: &JsonObject,
+) -> Result<Permission> {
     output::hide_thinking();
+
+    // Show tool name and key arguments so the user knows what they're approving
+    if !tool_name.is_empty() {
+        println!(
+            "\n  {} {}",
+            console::style("▸").dim(),
+            console::style(tool_name).dim()
+        );
+        if !arguments.is_empty() {
+            output::print_params(&Some(arguments.clone()), 1, false);
+        }
+    }
 
     let prompt = if let Some(security_message) = security_prompt {
         println!("\n{}", security_message);
@@ -1575,11 +1592,24 @@ fn prompt_tool_confirmation(security_prompt: &Option<String>) -> Result<Permissi
 }
 
 /// Extract tool confirmation request from a message
-fn find_tool_confirmation(message: &Message) -> Option<(String, Option<String>)> {
+fn find_tool_confirmation(
+    message: &Message,
+) -> Option<(String, Option<String>, String, JsonObject)> {
     message.content.iter().find_map(|content| {
         if let MessageContent::ActionRequired(action) = content {
-            if let ActionRequiredData::ToolConfirmation { id, prompt, .. } = &action.data {
-                return Some((id.clone(), prompt.clone()));
+            if let ActionRequiredData::ToolConfirmation {
+                id,
+                prompt,
+                tool_name,
+                arguments,
+            } = &action.data
+            {
+                return Some((
+                    id.clone(),
+                    prompt.clone(),
+                    tool_name.clone(),
+                    arguments.clone(),
+                ));
             }
         }
         None
